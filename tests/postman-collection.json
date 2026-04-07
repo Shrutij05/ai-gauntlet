@@ -1,0 +1,302 @@
+{
+  "info": {
+    "name": "CX Review Thematic Analysis API",
+    "description": "Integration tests for the CX Review Thematic Analysis Tool backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "upload_id",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Confirm the service is running."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Response has status ok', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('status');",
+              "    pm.expect(json.status).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload CSV",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "../data/sample-reviews.csv",
+              "description": "Sample CSV with 30 customer reviews"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["upload"]
+        },
+        "description": "Upload sample-reviews.csv and capture upload_id for subsequent requests."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Response has upload_id', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('upload_id');",
+              "    pm.expect(json.upload_id).to.be.a('string').and.not.empty;",
+              "    pm.collectionVariables.set('upload_id', json.upload_id);",
+              "});",
+              "",
+              "pm.test('Response has count of 30', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('count');",
+              "    pm.expect(json.count).to.eql(30);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Trigger Analysis",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/analyze/{{upload_id}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["analyze", "{{upload_id}}"]
+        },
+        "description": "Trigger AI analysis for the uploaded CSV."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 202', function () {",
+              "    pm.response.to.have.status(202);",
+              "});",
+              "",
+              "pm.test('Response has upload_id and status processing', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('upload_id');",
+              "    pm.expect(json).to.have.property('status');",
+              "    pm.expect(json.status).to.eql('processing');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Results",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/results/{{upload_id}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["results", "{{upload_id}}"]
+        },
+        "description": "Retrieve all analysed reviews for the upload."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Response is an array of 30 items', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.be.an('array');",
+              "    pm.expect(json.length).to.eql(30);",
+              "});",
+              "",
+              "pm.test('Each item has required fields', function () {",
+              "    var json = pm.response.json();",
+              "    var validThemes = ['Product Quality','Efficacy','Taste/Smell','Packaging','Delivery','Customer Service','Pricing','Other'];",
+              "    var validSentiments = ['Positive','Negative','Neutral'];",
+              "    json.forEach(function(item) {",
+              "        pm.expect(item).to.have.property('review_id').that.is.a('string').and.not.empty;",
+              "        pm.expect(item).to.have.property('product').that.is.a('string').and.not.empty;",
+              "        pm.expect(item).to.have.property('review_text').that.is.a('string').and.not.empty;",
+              "        pm.expect(item).to.have.property('theme').that.is.a('string');",
+              "        pm.expect(validThemes).to.include(item.theme);",
+              "        pm.expect(item).to.have.property('sentiment').that.is.a('string');",
+              "        pm.expect(validSentiments).to.include(item.sentiment);",
+              "        pm.expect(item).to.have.property('key_phrases').that.is.an('array').and.not.empty;",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Get Analytics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/analytics/{{upload_id}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["analytics", "{{upload_id}}"]
+        },
+        "description": "Retrieve aggregated theme and sentiment stats for the upload."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test('Response has total', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('total');",
+              "    pm.expect(json.total).to.be.a('number').and.above(0);",
+              "});",
+              "",
+              "pm.test('Response has non-empty theme_distribution', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('theme_distribution');",
+              "    pm.expect(Object.keys(json.theme_distribution).length).to.be.above(0);",
+              "});",
+              "",
+              "pm.test('Response has non-empty sentiment_breakdown', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('sentiment_breakdown');",
+              "    pm.expect(Object.keys(json.sentiment_breakdown).length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Upload Invalid File (expect 400)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": "../data/not-a-csv.txt",
+              "description": "Non-CSV file to trigger a 400 error"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/upload",
+          "host": ["{{baseUrl}}"],
+          "path": ["upload"]
+        },
+        "description": "Upload a non-CSV file and confirm the server returns 400."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "",
+              "pm.test('Response has error message', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('error');",
+              "    pm.expect(json.error).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Analyze Unknown Upload (expect 404)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/analyze/00000000-0000-0000-0000-000000000000",
+          "host": ["{{baseUrl}}"],
+          "path": ["analyze", "00000000-0000-0000-0000-000000000000"]
+        },
+        "description": "Attempt to analyze a non-existent upload_id."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status code is 404', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "",
+              "pm.test('Response has error message', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json).to.have.property('error');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
 # AI Gauntlet Score Report
 
 **Participant:** 
-**Date:** 2026-04-07 13:43
-**Score:** 72 / 100
-**Badge:** STAGE 5 — Single agent, solid output
+**Date:** 2026-04-07 14:39
+**Score:** 82 / 100
+**Badge:** STAGE 6 — Fleet commander — multi-agent
 
 ## Breakdown
 
@@ -15,10 +15,10 @@
 | tests/ directory has files | PASS | +2 |
 | .env file exists | PASS | +2 |
 | Backend is running and healthy | PASS | +3 |
-| /health body incorrect — expected {"status": "ok"} | FAIL | 0 |
+| /health returns {"status": "ok"} | PASS | +3 |
 | POST /upload accepts CSV (HTTP 200) | PASS | +4 |
 | GET /results returns structured review data | PASS | +5 |
-| GET /analytics: expected theme_distribution + sentiment_breakdown fields | NOTE | - |
+| GET /analytics returns theme + sentiment aggregates | PASS | +5 |
 | Key React components found (5 of 5 keywords) | PASS | +5 |
 | Recharts used for charts | PASS | +3 |
 | npm run build succeeds (no errors) | PASS | +5 |
@@ -35,6 +35,6 @@
 | docker-compose config validates (no YAML errors) | PASS | +4 |
 | Backend service defined in compose | PASS | +2 |
 | Frontend/nginx service defined in compose | PASS | +2 |
-| Too few commits (1) — commit as you build | FAIL | 0 |
+| Strong commit history (4 commits) | PASS | +2 |
 | 0 | NOTE | - |
 | gh CLI not found — skipping PR check | NOTE | - |

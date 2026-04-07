@@ -1,0 +1,291 @@
+openapi: 3.0.3
+info:
+  title: CX Review Thematic Analysis API
+  description: API for uploading customer review CSVs, triggering AI analysis, and retrieving categorised results.
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      description: Confirms the service is running.
+      operationId: health
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+              example:
+                status: ok
+
+  /upload:
+    post:
+      summary: Upload a CSV of customer reviews
+      description: Accepts a multipart/form-data CSV file. Validates format, stores reviews, and returns a unique upload_id.
+      operationId: uploadCSV
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV file with columns review_id, product, review_text, date
+      responses:
+        '200':
+          description: CSV accepted and parsed
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - upload_id
+                  - count
+                properties:
+                  upload_id:
+                    type: string
+                    format: uuid
+                    description: Unique identifier for this upload batch
+                  count:
+                    type: integer
+                    description: Number of review rows parsed from the CSV
+              example:
+                upload_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                count: 30
+        '400':
+          description: Invalid file type or malformed CSV
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Invalid file type"
+
+  /analyze/{upload_id}:
+    post:
+      summary: Trigger AI analysis for an upload
+      description: Starts asynchronous AI analysis of all reviews in the upload. Returns immediately with a processing status.
+      operationId: analyzeUpload
+      parameters:
+        - name: upload_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The upload_id returned from POST /upload
+      responses:
+        '202':
+          description: Analysis started
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - upload_id
+                  - status
+                properties:
+                  upload_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [processing]
+              example:
+                upload_id: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+                status: processing
+        '404':
+          description: Upload not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Upload not found"
+
+  /results/{upload_id}:
+    get:
+      summary: Get analysed reviews for an upload
+      description: Returns all reviews for the upload with their AI-assigned theme, sentiment, and key phrases.
+      operationId: getResults
+      parameters:
+        - name: upload_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The upload_id returned from POST /upload
+      responses:
+        '200':
+          description: Array of analysed reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnalysedReview'
+              example:
+                - review_id: "R001"
+                  product: "Protein Bar"
+                  review_text: "Great taste, would buy again."
+                  date: "2024-01-15"
+                  theme: "Taste/Smell"
+                  sentiment: "Positive"
+                  key_phrases: ["great taste", "would buy again"]
+                - review_id: "R002"
+                  product: "Whey Powder"
+                  review_text: "Arrived damaged, packaging was terrible."
+                  date: "2024-01-16"
+                  theme: "Packaging"
+                  sentiment: "Negative"
+                  key_phrases: ["arrived damaged", "packaging was terrible"]
+        '404':
+          description: Upload not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Upload not found"
+
+  /analytics/{upload_id}:
+    get:
+      summary: Get aggregate analytics for an upload
+      description: Returns theme distribution and sentiment breakdown counts for all analysed reviews in the upload.
+      operationId: getAnalytics
+      parameters:
+        - name: upload_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The upload_id returned from POST /upload
+      responses:
+        '200':
+          description: Aggregated analytics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
+              example:
+                total: 30
+                theme_distribution:
+                  Product Quality: 8
+                  Efficacy: 5
+                  Taste/Smell: 6
+                  Packaging: 3
+                  Delivery: 2
+                  Customer Service: 2
+                  Pricing: 3
+                  Other: 1
+                sentiment_breakdown:
+                  Positive: 14
+                  Negative: 9
+                  Neutral: 7
+        '404':
+          description: Upload not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: "Upload not found"
+
+components:
+  schemas:
+    AnalysedReview:
+      type: object
+      required:
+        - review_id
+        - product
+        - review_text
+        - date
+        - theme
+        - sentiment
+        - key_phrases
+      properties:
+        review_id:
+          type: string
+          description: Review identifier from the original CSV
+        product:
+          type: string
+          description: Product name from the original CSV
+        review_text:
+          type: string
+          description: Full review text from the original CSV
+        date:
+          type: string
+          description: Review date from the original CSV
+        theme:
+          type: string
+          enum:
+            - Product Quality
+            - Efficacy
+            - Taste/Smell
+            - Packaging
+            - Delivery
+            - Customer Service
+            - Pricing
+            - Other
+          description: AI-assigned theme
+        sentiment:
+          type: string
+          enum:
+            - Positive
+            - Negative
+            - Neutral
+          description: AI-assigned sentiment
+        key_phrases:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 5
+          description: 1–5 key phrases extracted from the review text by AI
+
+    Analytics:
+      type: object
+      required:
+        - total
+        - theme_distribution
+        - sentiment_breakdown
+      properties:
+        total:
+          type: integer
+          description: Total number of reviews in this upload
+        theme_distribution:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Count of reviews per theme
+        sentiment_breakdown:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Count of reviews per sentiment
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Human-readable error message

@@ -1,7 +1,9 @@
 import aiosqlite
 import os
 
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'reviews.db')
+_db_dir = os.path.join(os.path.dirname(__file__), 'db')
+os.makedirs(_db_dir, exist_ok=True)
+DB_PATH = os.path.join(_db_dir, 'reviews.db')
 
 
 async def get_db():
